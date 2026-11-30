@@ -1,0 +1,37 @@
+# `docker compose up --build` starts Postgres and the API.
+# `docker compose up db` starts only Postgres, for `npm run dev` and `npm test` on your machine.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: jobhunt
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/jobhunt
+      CORS_ORIGIN: http://localhost:5173
+      PORT: 3000
+      # The image runs with NODE_ENV=production, which refuses to start without a real secret.
+      # This value is only for running the stack on your machine; never reuse it in a deploy.
+      JWT_SECRET: local-compose-only-secret-not-for-deploys-0123456789
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
